@@ -22,20 +22,20 @@ import java.util.UUID;
 public class GuestSuggestionService {
     private final SuggestionProvider suggestionProvider;
     private final GuestSuggestionQuota quota;
-    private final boolean freeTierVerified;
+    private final boolean guestEnabled;
     private final int dailyLimit;
     private final int maxPromptBytes;
     private final int maxOutputTokens;
     private final ObjectMapper mapper = new ObjectMapper();
 
     public GuestSuggestionService(SuggestionProvider suggestionProvider, GuestSuggestionQuota quota,
-            @Value("${integrations.gemini.guest.free-tier-verified:false}") boolean freeTierVerified,
-            @Value("${integrations.gemini.guest.daily-limit:0}") int dailyLimit,
-            @Value("${integrations.gemini.guest.max-prompt-bytes:0}") int maxPromptBytes,
-            @Value("${integrations.gemini.guest.max-output-tokens:0}") int maxOutputTokens) {
+            @Value("${integrations.repertoire.guest.enabled:false}") boolean guestEnabled,
+            @Value("${integrations.repertoire.guest.daily-limit:0}") int dailyLimit,
+            @Value("${integrations.repertoire.guest.max-prompt-bytes:0}") int maxPromptBytes,
+            @Value("${integrations.repertoire.guest.max-output-tokens:0}") int maxOutputTokens) {
         this.suggestionProvider = suggestionProvider;
         this.quota = quota;
-        this.freeTierVerified = freeTierVerified;
+        this.guestEnabled = guestEnabled;
         this.dailyLimit = dailyLimit;
         this.maxPromptBytes = maxPromptBytes;
         this.maxOutputTokens = maxOutputTokens;
@@ -52,7 +52,7 @@ public class GuestSuggestionService {
         if (input.songs().size() < input.setCount()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LIBRARY_SONGS_INSUFFICIENT");
         }
-        if (!freeTierVerified || dailyLimit <= 0 || maxPromptBytes <= 0 || maxOutputTokens <= 0
+        if (!guestEnabled || dailyLimit <= 0 || maxPromptBytes <= 0 || maxOutputTokens <= 0
                 || !suggestionProvider.isAvailable()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI_NOT_CONFIGURED");
         }
