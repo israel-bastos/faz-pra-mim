@@ -108,12 +108,19 @@ lint e build do frontend, mais `mvn verify` no backend. Após push em `main`, o
 workflow publica os artefatos web e JAR por 14 dias.
 
 Render e Neon são o destino da validação pública (AD-021). AD-022 adiciona um
-ambiente Render de QA e Deploy Hooks disparados por GitHub Actions. Essa
-automação ainda precisa ser implementada: após merge de uma versão candidata em
-`feature-*-test`, o Actions publica QA; após merge aprovado em `main`, publica
-produção. `autoDeploy` fica desligado nos serviços Render.
+ambiente Render de QA e Deploy Hooks disparados por GitHub Actions. O workflow
+`deploy-qa.yml` recebe pushes em `feature-*-test`, atualiza os dois serviços
+com o SHA do push e informa o SHA no resumo quando ambos estão ativos.
+Coordene a publicação da próxima versão com quem estiver revisando a atual.
+O deploy de produção após merge em `main` pertence à S4.
+`autoDeploy` fica desligado nos serviços Render.
 
 ## Ambientes e segredos
+
+- No GitHub Actions, configure `RENDER_QA_BACKEND_DEPLOY_HOOK` e
+  `RENDER_QA_FRONTEND_DEPLOY_HOOK` com os hooks dos serviços QA.
+  `RENDER_QA_API_KEY` permite ao workflow consultar os deploys pelo ID
+  retornado pelo Render e confirmar o SHA ativo.
 
 - A hospedagem Render + Neon e o proxy de `/api` na origem Next.js estão
   registrados no plano em etapas. O frontend usa `BACKEND_URL` apenas no
@@ -138,7 +145,8 @@ Ainda não há dados reais de produto para QA copiar. Antes de ativar snapshots,
 defina a rotina de atualização, o acesso e o tratamento de dados pessoais,
 credenciais, sessões e tokens. Ver AD-024 e ADR-009.
 
-A aplicação Next.js é construída para runtime Node. O plano registrado prevê
-Render construindo os containers a partir dos Dockerfiles no repositório; ainda
-não há configuração de deploy no workflow. O backend Spring lê a porta `PORT`
-do ambiente; localmente usa `8080` como padrão.
+A aplicação Next.js é construída para runtime Node. O Render usa os
+Dockerfiles do repositório; os contextos são `frontend/` e `backend/`.
+Os health checks de QA usam `/` no frontend e `/api/genres` no backend.
+O backend Spring lê a porta `PORT` do ambiente; localmente usa `8080`
+como padrão.

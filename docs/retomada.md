@@ -2,6 +2,22 @@
 
 Atualizado em 11/12/2026.
 
+### S3 Render QA em andamento (11/12/2026)
+
+O commit inicial `87542b9` está na `main` local e no GitHub. A branch
+`develop` e `feature-render-qa-test` foram publicadas no GitHub a partir
+dele. A implementação da S3 começou em `feature-render-qa`. O usuário autorizou validar QA com a
+branch Neon `qa` atual e definir o snapshot D-1 em etapa separada.
+O workflow de QA recebe pushes de `feature-*-test` e só registra o SHA
+como publicado depois de conferir que os dois deploys estão ativos.
+Os serviços Free `faz-pra-mim-backend-qa` e `faz-pra-mim-frontend-qa`
+foram criados na Virginia com auto-deploy desligado. O frontend aponta
+para a URL do backend de QA. Ainda faltam confirmar os health checks,
+configurar a conexão Neon QA e o JWT do backend, cadastrar os segredos no
+GitHub e concluir a validação HTTPS e do deploy automatizado.
+Localmente, a estrutura YAML, o gatilho, a fila e a sintaxe Bash passaram;
+o workflow ainda não foi validado no GitHub Actions.
+
 ### Git local reinicializado (11/12/2026)
 
 Após o usuário remover o Git local e o repositório GitHub anterior, o Git foi
