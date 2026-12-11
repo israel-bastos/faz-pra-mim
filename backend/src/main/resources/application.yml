@@ -1,0 +1,44 @@
+spring:
+  ai:
+    model:
+      chat: ${SPRING_AI_MODEL_CHAT:none}
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nossabanda}
+    username: ${DB_USERNAME:fazpramim}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+
+server:
+  port: ${PORT:8080}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8081}
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:8081}
+  cookies-secure: ${SECURE_COOKIES:true}
+
+integrations:
+  musicbrainz:
+    base-url: ${MUSICBRAINZ_API_URL:https://musicbrainz.org/ws/2}
+    user-agent: "${MUSICBRAINZ_USER_AGENT:FazPraMim/0.1.0 (https://github.com/israel-bastos/faz-pra-mim)}"

@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "src/**/*.test.ts",
+    "src/app/_layout.tsx",
+    "src/app/index.tsx",
+    "src/app/login.tsx",
+    "src/app/register.tsx",
+    "src/app/profile.tsx",
+    "src/app/library.tsx",
+    "src/app/password-reset.tsx",
+    "src/app/email-confirmation.tsx",
+    "src/app/demo.tsx",
+    "src/components/account-ui.tsx",
+    "App.tsx",
+    "index.ts"
+  ]
+}

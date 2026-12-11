@@ -1,0 +1,46 @@
+# Dependencies
+**/node_modules/
+
+# Build output and generated files
+backend/target/
+frontend/dist/
+frontend/web-build/
+frontend/.expo/
+frontend/expo-env.d.ts
+frontend/*.tsbuildinfo
+*.log
+
+# Local configuration and secrets
+.vercel/
+.codex/config.toml
+.env
+.env.*
+!.env.example
+!**/.env.example
+!.env.*.example
+!**/.env.*.example
+
+# IDE and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local tooling and previews
+.tools/
+.preview/
+sites/repertorio-preview/
+
+# Java and mobile signing material
+hs_err_pid*.log
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+*.pem
+*.key
+*.orig.*
+.neon
+node_modules/

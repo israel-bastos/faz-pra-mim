@@ -1,0 +1,9 @@
+spring:
+  config:
+    import: optional:file:../.env[.properties]
+
+app:
+  cookies-secure: false
+  local-admin:
+    email: ${LOCAL_ADMIN_EMAIL:admin@local.test}
+    password: ${LOCAL_ADMIN_PASSWORD:Admin1}
