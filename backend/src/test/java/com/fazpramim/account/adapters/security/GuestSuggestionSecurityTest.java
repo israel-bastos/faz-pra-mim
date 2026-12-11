@@ -3,6 +3,7 @@ package com.fazpramim.account.adapters.security;
 import com.fazpramim.account.adapters.persistence.LocalCredentialRepository;
 import com.fazpramim.account.adapters.web.CsrfTokenController;
 import com.fazpramim.repertoire.adapters.web.GuestSuggestionController;
+import com.fazpramim.repertoire.adapters.web.GuestSuggestionVisitor;
 import com.fazpramim.repertoire.application.GuestSuggestionService;
 import com.fazpramim.repertoire.domain.GuestRepertoireSuggestion;
 import jakarta.servlet.http.Cookie;
@@ -20,17 +21,20 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 
 @WebMvcTest(controllers = {GuestSuggestionController.class, CsrfTokenController.class}, properties = {
         "security.jwt.secret=0123456789abcdef0123456789abcdef",
         "app.frontend-origin=http://localhost:8081",
         "app.cookies-secure=false"
 })
-@Import(SecurityConfiguration.class)
+@Import({SecurityConfiguration.class, GuestSuggestionVisitor.class})
 @EnableWebSecurity
 class GuestSuggestionSecurityTest {
     @Autowired
@@ -54,16 +58,28 @@ class GuestSuggestionSecurityTest {
                 + "{\"songId\":\"" + songId + "\",\"title\":\"Title\",\"artist\":\"Artist\",\"durationSeconds\":3600}]}";
         whenSuggestionReturns(songId);
 
-        mockMvc.perform(post("/api/repertoire-suggestions").cookie(csrfCookie)
+        MvcResult initial = mockMvc.perform(post("/api/repertoire-suggestions").cookie(csrfCookie)
                         .header("X-XSRF-TOKEN", csrfToken).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(cookie().httpOnly("guest-suggestion-id", true)).andReturn();
+        Cookie visitor = initial.getResponse().getCookie("guest-suggestion-id");
+        mockMvc.perform(post("/api/repertoire-suggestions")
+                        .cookie(csrfCookie, new Cookie("guest-suggestion-id", UUID.randomUUID().toString()))
+                        .header("X-XSRF-TOKEN", csrfToken).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(cookie().value("guest-suggestion-id", visitor.getValue()));
+        mockMvc.perform(post("/api/repertoire-suggestions").cookie(csrfCookie, visitor)
+                        .header("X-XSRF-TOKEN", csrfToken).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(cookie().doesNotExist("guest-suggestion-id"));
         mockMvc.perform(post("/api/repertoire-suggestions").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden());
-        verify(service).suggest(any());
+        var visitors = org.mockito.ArgumentCaptor.forClass(UUID.class);
+        verify(service, times(3)).suggest(any(), visitors.capture());
+        assertEquals(1, visitors.getAllValues().stream().distinct().count());
     }
 
     private void whenSuggestionReturns(UUID songId) {
-        org.mockito.Mockito.when(service.suggest(any())).thenReturn(new GuestRepertoireSuggestion(
+        org.mockito.Mockito.when(service.suggest(any(), any())).thenReturn(new GuestRepertoireSuggestion(
                 List.of(new GuestRepertoireSuggestion.SongSelection(songId, 1, 1))));
     }
 }

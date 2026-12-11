@@ -4,10 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fazpramim.repertoire.adapters.web.GuestSuggestionRecordDto;
 import com.fazpramim.repertoire.domain.GuestRepertoireSuggestion;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,13 +21,27 @@ import java.util.UUID;
 @Service
 public class GuestSuggestionService {
     private final SuggestionProvider suggestionProvider;
+    private final GuestSuggestionQuota quota;
+    private final boolean freeTierVerified;
+    private final int dailyLimit;
+    private final int maxPromptBytes;
+    private final int maxOutputTokens;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public GuestSuggestionService(SuggestionProvider suggestionProvider) {
+    public GuestSuggestionService(SuggestionProvider suggestionProvider, GuestSuggestionQuota quota,
+            @Value("${integrations.gemini.guest.free-tier-verified:false}") boolean freeTierVerified,
+            @Value("${integrations.gemini.guest.daily-limit:0}") int dailyLimit,
+            @Value("${integrations.gemini.guest.max-prompt-bytes:0}") int maxPromptBytes,
+            @Value("${integrations.gemini.guest.max-output-tokens:0}") int maxOutputTokens) {
         this.suggestionProvider = suggestionProvider;
+        this.quota = quota;
+        this.freeTierVerified = freeTierVerified;
+        this.dailyLimit = dailyLimit;
+        this.maxPromptBytes = maxPromptBytes;
+        this.maxOutputTokens = maxOutputTokens;
     }
 
-    public GuestRepertoireSuggestion suggest(GuestSuggestionRecordDto input) {
+    public GuestRepertoireSuggestion suggest(GuestSuggestionRecordDto input, UUID visitor) {
         validateInput(input);
         long requestedDurationSeconds = input.durationMinutes() * 60L;
         long availableDuration = input.songs().stream().map(GuestSuggestionRecordDto.SongRecordDto::durationSeconds)
@@ -36,11 +52,16 @@ public class GuestSuggestionService {
         if (input.songs().size() < input.setCount()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "LIBRARY_SONGS_INSUFFICIENT");
         }
-        if (!suggestionProvider.isAvailable()) {
+        if (!freeTierVerified || dailyLimit <= 0 || maxPromptBytes <= 0 || maxOutputTokens <= 0
+                || !suggestionProvider.isAvailable()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI_NOT_CONFIGURED");
         }
         try {
             String prompt = createPrompt(input);
+            if (prompt.getBytes(StandardCharsets.UTF_8).length > maxPromptBytes) {
+                throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "AI_REQUEST_TOO_LARGE");
+            }
+            quota.reserve(visitor, dailyLimit);
             JsonNode root = mapper.readTree(stripFences(requestSuggestion(prompt)));
             JsonNode items = root.path("songs");
             if (!items.isArray()) throw invalidSuggestion();
@@ -61,7 +82,7 @@ public class GuestSuggestionService {
 
     private String requestSuggestion(String prompt) {
         try {
-            return suggestionProvider.suggest(prompt);
+            return suggestionProvider.suggestGuest(prompt, maxOutputTokens);
         } catch (RuntimeException exception) {
             Throwable cause = exception;
             while (cause != null) {
