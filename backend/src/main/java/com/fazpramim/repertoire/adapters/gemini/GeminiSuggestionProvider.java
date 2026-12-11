@@ -6,9 +6,11 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "integrations.repertoire.provider", havingValue = "gemini", matchIfMissing = true)
 public final class GeminiSuggestionProvider implements SuggestionProvider {
     private final ObjectProvider<ChatModel> chatModels;
     private final String modelName;

@@ -12,6 +12,7 @@ import org.springframework.core.retry.RetryTemplate;
 import org.springframework.util.Assert;
 
 @Configuration(proxyBeanMethods = false)
+@ConditionalOnProperty(name = "integrations.repertoire.provider", havingValue = "gemini", matchIfMissing = true)
 @ConditionalOnProperty(name = "spring.ai.model.chat", havingValue = "google-genai")
 @ConditionalOnProperty(name = "integrations.gemini.guest.free-tier-verified", havingValue = "true")
 class GeminiGuestClientConfiguration {
