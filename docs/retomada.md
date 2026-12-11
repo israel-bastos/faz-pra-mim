@@ -12,11 +12,12 @@ O workflow de QA recebe pushes de `feature-*-test` e só registra o SHA
 como publicado depois de conferir que os dois deploys estão ativos.
 Os serviços Free `faz-pra-mim-backend-qa` e `faz-pra-mim-frontend-qa`
 foram criados na Virginia com auto-deploy desligado. O frontend aponta
-para a URL do backend de QA. Ainda faltam confirmar os health checks,
-configurar a conexão Neon QA e o JWT do backend, cadastrar os segredos no
-GitHub e concluir a validação HTTPS e do deploy automatizado.
-Localmente, a estrutura YAML, o gatilho, a fila e a sintaxe Bash passaram;
-o workflow ainda não foi validado no GitHub Actions.
+para a URL do backend de QA. O usuário configurou os segredos no Render
+e no GitHub. O primeiro push de validação acionou o hook do backend e
+revelou um `DB_URL` que o Spring rejeitou por falta do prefixo JDBC.
+O host foi confirmado na branch Neon `qa`, database `production`.
+Os health checks e a validação ponta a ponta seguem pendentes.
+Localmente, a estrutura YAML, o gatilho, a fila e a sintaxe Bash passaram.
 
 ### Git local reinicializado (11/12/2026)
 

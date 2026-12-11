@@ -133,8 +133,10 @@ O deploy de produção após merge em `main` pertence à S4.
   build nem os copie para a imagem Docker.
 - Configure a conexão com o PostgreSQL escolhido usando `DB_URL`,
   `DB_USERNAME` e `DB_PASSWORD`. O perfil local lê `.env` e usa PostgreSQL local
-  com dados fictícios. O Render QA usa a branch Neon `qa`, abastecida com um
-  snapshot D-1 de `production`; o Render público usa a branch `production`.
+  com dados fictícios. Para Neon, use `jdbc:postgresql://HOST/production?sslmode=require&channelBinding=require`
+  em `DB_URL` e informe usuário e senha nos campos separados.
+  O Render QA usa a branch Neon `qa`. O snapshot D-1 de `production` será
+  definido em etapa separada; o Render público usa a branch `production`.
   Nenhum fluxo de feature local aponta diretamente para `qa` ou `production`.
 - Para desenvolvimento local, mantenha valores próprios em arquivos `.env`
   ignorados pelo Git. Versione apenas `.env.example` com nomes de variáveis e
