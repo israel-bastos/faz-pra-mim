@@ -66,8 +66,15 @@ quatro nomes anteriores, preservando seus IDs. A UI consome essa lista.
   estado em memória e endpoints anônimos transitórios no backend. Ver ADR-005,
   ADR-006 e o plano `.specs/features/nextjs-guest-launch/plan.md`.
 - Primeiro lançamento gratuito: modo anônimo com estado somente na memória da
-  página. Chamadas transitórias de MusicBrainz e IA passam pelo Spring Boot e
-  não gravam dados de visitantes. Histórico, rascunhos salvos e métricas ficam
+  página. Chamadas transitórias de MusicBrainz e IA passam pelo Spring Boot.
+  Para aplicar a cota de IA, o backend mantém somente contadores diários, um
+  global e um por identificador aleatório de navegador. A reserva é atômica
+  no PostgreSQL e acontece antes da chamada; falhas do provedor consomem a
+  reserva porque a solicitação pode ter chegado ao Gemini. O cookie assinado, HttpOnly,
+  SameSite=Lax e Secure em produção tem validade de dois dias e fica restrito
+  ao endpoint de sugestões. O teto global se aplica mesmo sem o cookie.
+  O dia segue o fuso do Pacífico para acompanhar a cota diária do Gemini.
+  Histórico, rascunhos salvos e métricas ficam
   fora dessa jornada; devem voltar quando a biblioteca autenticada for portada
   integralmente para Next.js. Ver ADR-006 e AD-015.
 - Autenticação inicial local por email/senha, confirmação de email e recuperação
@@ -137,9 +144,17 @@ fatias, sem adicionar abstrações por antecipação.
   snapshot D-1 de production com dados reais do produto para testes no Render
   QA. O ambiente QA é separado e não escreve em production. Hoje ainda não há
   dados reais de produção para copiar. A jornada pública permanece anônima e
-  sem persistência de visitantes.
-  Limites de Gemini devem ser aprovados antes da IA pública; contas por email
-  ficam fora da validação gratuita enquanto SMTP estiver bloqueado. O
+  sem persistência de músicas ou repertórios de visitantes.
+  A IA pública exige um projeto Gemini no nível gratuito, sem faturamento,
+  confirmado em `GEMINI_GUEST_FREE_TIER_VERIFIED`, além de valores positivos
+  aprovados para `GEMINI_GUEST_DAILY_LIMIT`, `GEMINI_GUEST_MAX_PROMPT_BYTES` e
+  `GEMINI_GUEST_MAX_OUTPUT_TOKENS`. O limite de entrada inclui o prompt
+  completo em UTF-8. A chamada pública usa uma resposta por solicitação e
+  desativa Google Search e cache de conteúdo. Com a configuração pública
+  ativa, o Spring AI e o SDK do Gemini fazem uma tentativa sem retentativas
+  automáticas.
+  Contas por email ficam fora da validação gratuita enquanto SMTP estiver
+  bloqueado. O
   [plano em etapas](../.specs/features/render-neon-public-validation/plan.md)
   detalha as provas e condições. S2 provisionou e verificou as branches Neon;
   serviços Render e workflows GitHub Actions ainda não foram criados.

@@ -120,3 +120,16 @@ investigated.
 4. The QA backend uses the Neon `qa` branch and the QA frontend uses the QA
    backend URL. Verify service configuration and HTTPS smoke requests to
    `/`, `/api/genres` and `/api/csrf-tokens/current` through the frontend.
+
+## S6 checks
+
+| Check | Critério | Evidência |
+| --- | --- | --- |
+| S6.26 | Inclusão, TXT, busca, associação, roteiro e impressão funcionam sem persistir a biblioteca ou o roteiro. | Fumaça Chromium na URL pública. Verificação de PDF e estado vazio após recarregar. |
+| S6.27 | Após ociosidade, a página e o catálogo respondem em até 120 s no mesmo fluxo. | Medição por HTTPS. O catálogo pelo proxy excedeu o limite tanto em QA como em produção. |
+| S6.28 | A fila retoma após 503 e o backend espaça consultas por pelo menos 1,2 s. Verificar eventos de suspensão. | Fumaça Chromium com 503 simulado, busca e lookup reais na URL pública, `MusicBrainzRestClientTest` e consulta de eventos Render. |
+| S6.29 | O Gemini permanece indisponível sem configuração gratuita confirmada e sem limites definidos. Antes de enviar, o backend limita a três tentativas diárias por navegador, aplica o teto global e valida o tamanho. Um 503 não provoca nova tentativa. | `GuestSuggestionServiceTest`, `GuestSuggestionSecurityTest`, `GeminiGuestClientConfigurationTest` e prova concorrente da V9 no PostgreSQL 17 descartável. |
+| S6.30 | Contas que exigem email ficam fora da jornada anônima. | Navegação pública pelo Chromium e `/api/songs` com 401 sem sessão. |
+| S6.31 | Fumaça cobre 360, 390 e 1280 px, CSRF, catálogo, TXT, busca, falha de provedor e PDF, sem gravações remotas. | Navegador na URL pública e em QA. MusicBrainz simulado no teste de QA. Snapshot D-1 pendente. |
+
+**Dispatched:** Verifier para a S6 no diff do workspace em relação ao HEAD.
