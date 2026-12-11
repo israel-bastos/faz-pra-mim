@@ -112,7 +112,10 @@ ambiente Render de QA e Deploy Hooks disparados por GitHub Actions. O workflow
 `deploy-qa.yml` recebe pushes em `feature-*-test`, atualiza os dois serviços
 com o SHA do push e informa o SHA no resumo quando ambos estão ativos.
 Coordene a publicação da próxima versão com quem estiver revisando a atual.
-O deploy de produção após merge em `main` pertence à S4.
+Em produção, o job `Request Render production deploys` só roda após
+os checks de frontend e backend do push em `main`. Ele envia o SHA validado
+aos dois Deploy Hooks e registra os IDs aceitos no resumo da execução.
+O histórico do Render confirma quando os dois deploys ficam ativos.
 `autoDeploy` fica desligado nos serviços Render.
 
 ## Ambientes e segredos
@@ -121,15 +124,19 @@ O deploy de produção após merge em `main` pertence à S4.
   `RENDER_QA_FRONTEND_DEPLOY_HOOK` com os hooks dos serviços QA.
   `RENDER_QA_API_KEY` permite ao workflow consultar os deploys pelo ID
   retornado pelo Render e confirmar o SHA ativo.
+- Para produção, configure `RENDER_PRODUCTION_BACKEND_DEPLOY_HOOK` e
+  `RENDER_PRODUCTION_FRONTEND_DEPLOY_HOOK` com os hooks do par público.
+  No Render, use `/api/genres` como health check do backend e `/` no frontend.
 
 - A hospedagem Render + Neon e o proxy de `/api` na origem Next.js estão
   registrados no plano em etapas. O frontend usa `BACKEND_URL` apenas no
   runtime do servidor Next.js para localizar o backend; não prefixar essa
   variável com `NEXT_PUBLIC_` e nunca incluir chaves ou credenciais nela.
 - Configure as variáveis privadas da API no serviço backend do Render.
-  Inclua a URL JDBC, usuário e senha do PostgreSQL escolhido, o segredo JWT, as
-  credenciais SMTP e as
-  origens/URLs públicas necessárias. Não passe segredos como argumentos de
+  Inclua a URL JDBC, usuário e senha do PostgreSQL escolhido, o segredo JWT e
+  as origens/URLs públicas necessárias. Na validação pública, mantenha
+  `SPRING_AI_MODEL_CHAT=none` e deixe o SMTP sem credenciais, pois o plano
+  Free bloqueia as portas de SMTP. Não passe segredos como argumentos de
   build nem os copie para a imagem Docker.
 - Configure a conexão com o PostgreSQL escolhido usando `DB_URL`,
   `DB_USERNAME` e `DB_PASSWORD`. O perfil local lê `.env` e usa PostgreSQL local

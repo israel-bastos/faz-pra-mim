@@ -2,7 +2,55 @@
 
 Atualizado em 11/12/2026.
 
-### S3 Render QA em andamento (11/12/2026)
+### S5 Render público em andamento (11/12/2026)
+
+Os serviços `faz-pra-mim-frontend` e `faz-pra-mim-backend` foram criados no
+Render como Docker Free na Virginia, vinculados a `main` e com auto-deploy
+desligado. O frontend foi renomeado e manteve a URL
+`https://faz-pra-mim.onrender.com`. O deploy inicial de `8440e7c` ficou
+ativo no frontend. O backend
+falhou na primeira inicialização, antes de receber as variáveis privadas
+do Neon `production` e o segredo JWT. A IA segue desligada.
+
+A CI ganhou um job que solicita os dois deploys pelo SHA do push em
+`main` após ambos os checks. O teste local do contrato do YAML e do Bash
+com hooks simulados passou, assim como os 29 testes de frontend. O usuário
+confirmou ter salvo os dois Deploy Hooks no GitHub. O Render confirmou o
+health check `/api/genres` do backend e a presença das quatro variáveis
+privadas. O novo deploy de `8440e7c` falhou porque o Spring rejeitou
+`DB_URL` sem prefixo JDBC. Após adicionar o prefixo, outro deploy falhou
+porque a URL ainda continha usuário e senha e o driver interpretou parte
+da credencial como porta. Como o erro registrou a senha no log do Render,
+ela precisa ser rotacionada no Neon e atualizada em `DB_PASSWORD`.
+Após remover as credenciais da URL JDBC e ajustar `channelBinding`, o
+deploy `dep-dcdo8kek1f9s739blm4g` ficou ativo. Os dois serviços públicos
+estão em `8440e7c`. Pela URL pública, `/`, `/api/genres` (seis gêneros)
+e `/api/csrf-tokens/current` retornaram 200. O cookie CSRF chegou com
+`Secure` e `SameSite=Lax`, e `/api/songs` sem sessão respondeu 401.
+A rotação da senha e o host exato da branch não foram confirmados pelo
+conector. O Render confirmou o health check `/` do frontend. Falta promover
+e validar o workflow.
+
+### S4 promoção validada (11/12/2026)
+
+A [PR #1](https://github.com/israel-bastos/faz-pra-mim/pull/1) leva
+`feature-render-qa-test` a `develop` com o SHA `2466926`.
+`Frontend checks` e `Backend checks` passaram na
+[execução da CI](https://github.com/israel-bastos/faz-pra-mim/actions/runs/48710747366).
+Após o usuário tornar o repositório público, os dois checks passaram a ser
+obrigatórios em `develop` e `main`, inclusive para administradores. A PR #1
+entrou em `develop` por squash no commit `e20a5ef`. O GitHub bloqueou a
+[PR #2 de promoção](https://github.com/israel-bastos/faz-pra-mim/pull/2)
+enquanto os checks estavam pendentes. Após os dois passarem, a PR foi mesclada
+em `main` no commit `2b6ec70`. A CI após o merge falhou apenas no envio do
+artefato web porque a pasta `.next` é oculta. A [PR #3](https://github.com/israel-bastos/faz-pra-mim/pull/3)
+corrigiu o envio em `develop` no commit `7187575`, com mensagem em português,
+e a [PR #4](https://github.com/israel-bastos/faz-pra-mim/pull/4) promoveu a
+correção após os checks. A [CI em `main`](https://github.com/israel-bastos/faz-pra-mim/actions/runs/48711898295)
+passou no commit `8440e7c` e publicou `frontend-web` e `backend-jar`.
+O deploy público no Render pertence à S5.
+
+### S3 Render QA validada (11/12/2026)
 
 O commit inicial `87542b9` está na `main` local e no GitHub. A branch
 `develop` e `feature-render-qa-test` foram publicadas no GitHub a partir
@@ -13,11 +61,17 @@ como publicado depois de conferir que os dois deploys estão ativos.
 Os serviços Free `faz-pra-mim-backend-qa` e `faz-pra-mim-frontend-qa`
 foram criados na Virginia com auto-deploy desligado. O frontend aponta
 para a URL do backend de QA. O usuário configurou os segredos no Render
-e no GitHub. O primeiro push de validação acionou o hook do backend e
-revelou um `DB_URL` que o Spring rejeitou por falta do prefixo JDBC.
-O host foi confirmado na branch Neon `qa`, database `production`.
-Os health checks e a validação ponta a ponta seguem pendentes.
-Localmente, a estrutura YAML, o gatilho, a fila e a sintaxe Bash passaram.
+e no GitHub. O primeiro push revelou um `DB_URL` que o Spring rejeitou
+por falta do prefixo JDBC. O host foi confirmado na branch Neon `qa`,
+database `production`, e o valor foi corrigido no Render.
+Os dois deploy hooks publicaram o commit `2466926`, confirmado como
+ativo nos dois serviços. O frontend retornou HTTP 200 em `/`,
+`/api/genres` (seis gêneros) e `/api/csrf-tokens/current` (cookie
+seguro). Localmente, passaram os 29 testes de frontend, a verificação
+da estrutura YAML e a sintaxe Bash. O Render confirmou os health checks
+`/api/genres` no backend e `/` no frontend, com auto-deploy desligado
+nos dois serviços. Os dois deploys continuaram ativos após o ajuste.
+O snapshot D-1 e a S4 permanecem para etapas separadas.
 
 ### Git local reinicializado (11/12/2026)
 
