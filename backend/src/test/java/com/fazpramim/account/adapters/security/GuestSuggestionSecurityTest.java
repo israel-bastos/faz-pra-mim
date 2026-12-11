@@ -52,7 +52,7 @@ class GuestSuggestionSecurityTest {
         MvcResult csrfResponse = mockMvc.perform(get("/api/csrf-tokens/current"))
                 .andExpect(status().isOk()).andReturn();
         Cookie csrfCookie = csrfResponse.getResponse().getCookie("XSRF-TOKEN");
-        String csrfToken = new com.fasterxml.jackson.databind.ObjectMapper()
+        String csrfToken = new tools.jackson.databind.json.JsonMapper()
                 .readTree(csrfResponse.getResponse().getContentAsString()).path("token").asText();
         String body = "{\"durationMinutes\":60,\"setCount\":1,\"songs\":["
                 + "{\"songId\":\"" + songId + "\",\"title\":\"Title\",\"artist\":\"Artist\",\"durationSeconds\":3600}]}";
