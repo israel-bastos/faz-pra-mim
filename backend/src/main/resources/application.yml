@@ -40,9 +40,26 @@ app:
   cookies-secure: ${SECURE_COOKIES:true}
 
 integrations:
+  repertoire:
+    provider: ${AI_SUGGESTION_PROVIDER:gemini}
+    guest:
+      enabled: ${integrations.${integrations.repertoire.provider}.guest.enabled:false}
+      daily-limit: ${integrations.${integrations.repertoire.provider}.guest.daily-limit:0}
+      max-prompt-bytes: ${integrations.${integrations.repertoire.provider}.guest.max-prompt-bytes:0}
+      max-output-tokens: ${integrations.${integrations.repertoire.provider}.guest.max-output-tokens:0}
+  openai:
+    api-key: ${OPENAI_API_KEY:}
+    model: ${OPENAI_MODEL:gpt-6-luna}
+    max-output-tokens: ${OPENAI_MAX_OUTPUT_TOKENS:4096}
+    guest:
+      enabled: ${AI_GUEST_ENABLED:false}
+      daily-limit: ${AI_GUEST_DAILY_LIMIT:0}
+      max-prompt-bytes: ${AI_GUEST_MAX_PROMPT_BYTES:0}
+      max-output-tokens: ${AI_GUEST_MAX_OUTPUT_TOKENS:0}
   gemini:
     guest:
       free-tier-verified: ${GEMINI_GUEST_FREE_TIER_VERIFIED:false}
+      enabled: ${integrations.gemini.guest.free-tier-verified}
       daily-limit: ${GEMINI_GUEST_DAILY_LIMIT:0}
       max-prompt-bytes: ${GEMINI_GUEST_MAX_PROMPT_BYTES:0}
       max-output-tokens: ${GEMINI_GUEST_MAX_OUTPUT_TOKENS:0}
