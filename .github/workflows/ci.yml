@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 
 jobs:
   frontend:
@@ -57,6 +57,53 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+
+  deploy_production:
+    name: Request Render production deploys
+    needs: [frontend, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 3
+    env:
+      BACKEND_HOOK: ${{ secrets.RENDER_PRODUCTION_BACKEND_DEPLOY_HOOK }}
+      FRONTEND_HOOK: ${{ secrets.RENDER_PRODUCTION_FRONTEND_DEPLOY_HOOK }}
+    steps:
+      - name: Trigger deploys for the checked commit
+        shell: bash
+        run: |
+          service_id() {
+            if [[ ! "$1" =~ ^https://api\.render\.com/deploy/(srv-[a-z0-9]+)\?key=[a-zA-Z0-9_-]+$ ]]; then
+              echo "Missing or invalid Render production deploy hook." >&2
+              return 1
+            fi
+            printf '%s\n' "${BASH_REMATCH[1]}"
+          }
+
+          backend_service=$(service_id "$BACKEND_HOOK")
+          frontend_service=$(service_id "$FRONTEND_HOOK")
+          if [[ "$backend_service" == "$frontend_service" ]]; then
+            echo "Production requires separate backend and frontend services." >&2
+            exit 1
+          fi
+
+          deploy() {
+            local hook="$1" service="$2" response deploy_id
+            response=$(curl --fail --silent --max-time 30 \
+              --request POST "${hook}&ref=${GITHUB_SHA}") || {
+                printf 'Render did not confirm the %s deploy request. Check deploy history before retrying.\n' "$service" >&2
+                return 1
+              }
+            deploy_id=$(jq -er '.deploy.id | strings | select(test("^dep-[a-z0-9]+$"))' <<< "$response") || {
+                printf 'Render returned no deploy ID for %s. Check deploy history before retrying.\n' "$service" >&2
+                return 1
+              }
+            printf 'Render accepted %s deploy `%s` for commit `%s`.\n' \
+              "$service" "$deploy_id" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          deploy "$BACKEND_HOOK" backend
+          deploy "$FRONTEND_HOOK" frontend
 
   backend:
     name: Backend checks
