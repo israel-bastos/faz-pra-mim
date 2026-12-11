@@ -1,7 +1,7 @@
 package com.fazpramim.repertoire.application;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.fazpramim.repertoire.adapters.persistence.AiRepertoireDraftModel;
 import com.fazpramim.repertoire.adapters.persistence.AiRepertoireDraftRepository;
 import com.fazpramim.repertoire.adapters.persistence.RepertoireSnapshotModel;
@@ -25,7 +25,7 @@ public class AiPlannerService {
     private final LibrarySongQuery songs;
     private final SuggestionProvider suggestionProvider;
     private final SavedRepertoireService savedRepertoires;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonMapper mapper = new JsonMapper();
 
     @org.springframework.beans.factory.annotation.Autowired
     public AiPlannerService(AiRepertoireDraftRepository drafts, RepertoireSnapshotRepository snapshots,

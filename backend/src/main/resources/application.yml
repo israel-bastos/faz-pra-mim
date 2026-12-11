@@ -1,15 +1,6 @@
 spring:
-  ai:
-    model:
-      chat: ${SPRING_AI_MODEL_CHAT:none}
-    google:
-      genai:
-        api-key: ${GEMINI_API_KEY:}
-        chat:
-          options:
-            model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/nossabanda}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fazpramim}
     username: ${DB_USERNAME:fazpramim}
     password: ${DB_PASSWORD:}
   jpa:
@@ -41,29 +32,16 @@ app:
 
 integrations:
   repertoire:
-    provider: ${AI_SUGGESTION_PROVIDER:gemini}
     guest:
-      enabled: ${integrations.${integrations.repertoire.provider}.guest.enabled:false}
-      daily-limit: ${integrations.${integrations.repertoire.provider}.guest.daily-limit:0}
+      enabled: ${AI_GUEST_ENABLED:false}
+      daily-limit: ${AI_GUEST_DAILY_LIMIT:0}
       visitor-daily-limit: ${AI_GUEST_VISITOR_DAILY_LIMIT:3}
-      max-prompt-bytes: ${integrations.${integrations.repertoire.provider}.guest.max-prompt-bytes:0}
-      max-output-tokens: ${integrations.${integrations.repertoire.provider}.guest.max-output-tokens:0}
+      max-prompt-bytes: ${AI_GUEST_MAX_PROMPT_BYTES:0}
+      max-output-tokens: ${AI_GUEST_MAX_OUTPUT_TOKENS:0}
   openai:
     api-key: ${OPENAI_API_KEY:}
     model: ${OPENAI_MODEL:gpt-6-luna}
     max-output-tokens: ${OPENAI_MAX_OUTPUT_TOKENS:4096}
-    guest:
-      enabled: ${AI_GUEST_ENABLED:false}
-      daily-limit: ${AI_GUEST_DAILY_LIMIT:0}
-      max-prompt-bytes: ${AI_GUEST_MAX_PROMPT_BYTES:0}
-      max-output-tokens: ${AI_GUEST_MAX_OUTPUT_TOKENS:0}
-  gemini:
-    guest:
-      free-tier-verified: ${GEMINI_GUEST_FREE_TIER_VERIFIED:false}
-      enabled: ${integrations.gemini.guest.free-tier-verified}
-      daily-limit: ${GEMINI_GUEST_DAILY_LIMIT:0}
-      max-prompt-bytes: ${GEMINI_GUEST_MAX_PROMPT_BYTES:0}
-      max-output-tokens: ${GEMINI_GUEST_MAX_OUTPUT_TOKENS:0}
   musicbrainz:
     base-url: ${MUSICBRAINZ_API_URL:https://musicbrainz.org/ws/2}
     user-agent: "${MUSICBRAINZ_USER_AGENT:FazPraMim/0.1.0 (https://github.com/israel-bastos/faz-pra-mim)}"

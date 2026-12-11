@@ -1,7 +1,7 @@
 package com.fazpramim.repertoire.application;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.fazpramim.repertoire.adapters.web.GuestSuggestionRecordDto;
 import com.fazpramim.repertoire.domain.GuestRepertoireSuggestion;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,7 +26,7 @@ public class GuestSuggestionService {
     private final int dailyLimit;
     private final int maxPromptBytes;
     private final int maxOutputTokens;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonMapper mapper = new JsonMapper();
 
     public GuestSuggestionService(SuggestionProvider suggestionProvider, GuestSuggestionQuota quota,
             @Value("${integrations.repertoire.guest.enabled:false}") boolean guestEnabled,

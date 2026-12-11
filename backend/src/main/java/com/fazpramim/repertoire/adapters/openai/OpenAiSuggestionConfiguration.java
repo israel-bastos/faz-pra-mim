@@ -2,7 +2,6 @@ package com.fazpramim.repertoire.adapters.openai;
 
 import com.fazpramim.repertoire.application.SuggestionProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -11,7 +10,6 @@ import org.springframework.web.client.RestClient;
 import java.time.Duration;
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = "integrations.repertoire.provider", havingValue = "openai")
 class OpenAiSuggestionConfiguration {
     @Bean
     SuggestionProvider openAiSuggestionProvider(
