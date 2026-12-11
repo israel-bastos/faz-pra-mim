@@ -2,6 +2,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { proxyApiRequest } from '../src/api-proxy.ts';
 
+test('retries the catalogue once after an upstream timeout', async () => {
+  const attempts = [];
+  const request = new Request('https://frontend.example/api/genres');
+  const response = await proxyApiRequest(request, 'https://backend.example', async (_url, init) => {
+    attempts.push(init.signal);
+    if (attempts.length === 1) throw new DOMException('Timed out', 'TimeoutError');
+    return Response.json([{ name: 'Samba' }]);
+  });
+  assert.deepEqual(await response.json(), [{ name: 'Samba' }]);
+  assert.equal(attempts.length, 2);
+  assert.ok(attempts.every(signal => signal instanceof AbortSignal));
+});
+
 test('proxies method, body, query, cookies, and CSRF headers without caching', async () => {
   let outgoing;
   const incoming = new Request('https://frontend.example/api/songs?filter=rock', {

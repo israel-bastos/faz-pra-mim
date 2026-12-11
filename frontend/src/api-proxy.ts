@@ -24,13 +24,24 @@ export async function proxyApiRequest(
   }
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
-  const backendResponse = await fetcher(targetUrl, {
+  const options: RequestInit = {
     method: request.method,
     headers,
     body: hasBody ? await request.arrayBuffer() : undefined,
     cache: 'no-store',
     redirect: 'manual',
-  });
+  };
+  let backendResponse: Response;
+  if (request.method === 'GET' && incomingUrl.pathname === '/api/genres') {
+    try {
+      backendResponse = await fetcher(targetUrl, { ...options, signal: AbortSignal.timeout(20_000) });
+    } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== 'TimeoutError') throw error;
+      backendResponse = await fetcher(targetUrl, { ...options, signal: AbortSignal.timeout(65_000) });
+    }
+  } else {
+    backendResponse = await fetcher(targetUrl, options);
+  }
 
   const responseHeaders = new Headers();
   for (const name of RESPONSE_HEADERS) {
