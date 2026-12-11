@@ -45,6 +45,7 @@ integrations:
     guest:
       enabled: ${integrations.${integrations.repertoire.provider}.guest.enabled:false}
       daily-limit: ${integrations.${integrations.repertoire.provider}.guest.daily-limit:0}
+      visitor-daily-limit: ${AI_GUEST_VISITOR_DAILY_LIMIT:3}
       max-prompt-bytes: ${integrations.${integrations.repertoire.provider}.guest.max-prompt-bytes:0}
       max-output-tokens: ${integrations.${integrations.repertoire.provider}.guest.max-output-tokens:0}
   openai:
