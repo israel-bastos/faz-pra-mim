@@ -103,3 +103,20 @@ No Render services, GitHub Actions workflows, or remote secrets were configured;
 S3–S7 remain pending separate authorization. The Docker install reported one
 critical npm audit finding in S1; its package and production impact were not
 investigated.
+## S3 QA checks
+
+**Settled mid-build:** Em 11/12/2026, o usuário confirmou usar o Neon
+`qa` atual para validar a S3 e definir o snapshot D-1 em etapa separada.
+
+1. The two QA services use the repository Dockerfiles, Virginia, Free,
+   disabled auto-deploy and separate QA URLs. Verify in the Render service
+   settings.
+2. A push to a single-level `feature-*-test` branch triggers both QA hooks with
+   the exact push SHA. The workflow fails on missing secrets, hook errors or
+   a deploy that does not reach live. Verify with a GitHub Actions run and the
+   two matching Render deploy records.
+3. One workflow at a time owns the QA deploy slot and publishes the verified
+   commit SHA in its summary. Verify the concurrency group and the summary.
+4. The QA backend uses the Neon `qa` branch and the QA frontend uses the QA
+   backend URL. Verify service configuration and HTTPS smoke requests to
+   `/`, `/api/genres` and `/api/csrf-tokens/current` through the frontend.
