@@ -2,7 +2,65 @@
 
 Atualizado em 11/12/2026.
 
-### S5 Render público em andamento (11/12/2026)
+### S6 geração do Gemini validada localmente
+
+O SDK retornava 404 porque as opções da geração de visitante selecionavam
+`gemini-2.5-flash`. O adaptador agora aplica o modelo configurado
+(`gemini-3.5-flash-lite`) nessas opções junto ao limite de saída.
+O teste de regressão falhou antes da correção e passou na suíte de 84 testes.
+Pelo proxy local do frontend, a geração real retornou HTTP 200 e selecionou
+as 12 músicas fictícias da solicitação para um set de 60 minutos.
+O push e o deploy de QA foram autorizados com essa validação local.
+A revisão de cold start fica para depois do teste em QA.
+
+### S6 controles do Gemini implementados localmente (11/12/2026)
+
+A AD-025 aprovou três gerações diárias por visitante e teto de gasto de R$ 0.
+A V9 registra apenas o total diário por navegador e o total global. Os dois
+contadores são reservados atomicamente antes do envio. A configuração pública
+exige confirmação de projeto gratuito, teto global, limite de bytes do
+prompt e limite de tokens de saída. Os valores finais ainda dependem da
+cota efetiva do projeto no Google AI Studio e de medição. A IA pública segue
+desligada. As alterações desta etapa ainda estão no workspace local.
+
+A jornada em produção foi exercitada no Chromium a 360, 390 e 1280 px.
+Passaram catálogo, CSRF seguro, bloqueio de biblioteca autenticada sem sessão,
+inclusão, TXT, busca, montagem, PDF e descarte das músicas e do roteiro ao
+recarregar. O MusicBrainz respondeu a uma busca e lookup reais. A interface
+também retomou a fila após HTTP 503 simulado. O cliente do backend mantém
+requisições serializadas com intervalo mínimo de 1,2 s. O Render não retornou
+eventos de suspensão na consulta. A amostra foi funcional, sem teste de carga.
+Contas por email ficaram fora da jornada e não houve gravações em bancos
+remotos. A fumaça também passou em QA com MusicBrainz simulado. O snapshot
+QA D-1 continua pendente.
+
+No PostgreSQL 17 descartável, Flyway aplicou V1 a V9. Seis pedidos concorrentes
+para o mesmo visitante reservaram exatamente três vagas. O teto global de
+prova foi atingido por outro visitante, e a rejeição individual preservou
+o contador global. O cookie de visitante é assinado e os pedidos iniciais com
+o mesmo cookie CSRF recebem o mesmo identificador. O container descartável
+foi encerrado.
+
+Passaram 83 testes do backend, 29 do frontend, typecheck e lint. Um provedor
+local simulado confirmou uma tentativa para HTTP 503 no SDK e na política
+de retentativa do Spring AI.
+
+Em QA, no teste após ociosidade, a página retornou 200 em 12,3 s, mas o proxy
+do catálogo não respondeu dentro dos 120 s totais. O backend respondeu
+diretamente em 4,4 s. Com ele ativo, o proxy respondeu em 0,53 s.
+Na URL pública, após a janela de ociosidade, a página respondeu em 12,3 s
+e o proxy também excedeu os 120 s totais. A promoção pública segue pendente
+da revisão do cold start.
+
+O usuário confirmou que a chave local é de um projeto Free, pediu configurar
+QA e produção e autorizou push e deploy de QA quando a geração local passar.
+O Render confirmou que os dois backends têm a chave. Os parâmetros de teste
+foram salvos sem deploy com até 10 gerações globais por dia por ambiente,
+32.000 bytes de prompt e 4.096 tokens de saída. A chave e o modelo responderam
+HTTP 200 à geração direta com texto fictício. A integração local via SDK
+ainda retornou HTTP 400 e permanece em diagnóstico.
+
+### S5 Render público validado (11/12/2026)
 
 Os serviços `faz-pra-mim-frontend` e `faz-pra-mim-backend` foram criados no
 Render como Docker Free na Virginia, vinculados a `main` e com auto-deploy
@@ -28,8 +86,17 @@ estão em `8440e7c`. Pela URL pública, `/`, `/api/genres` (seis gêneros)
 e `/api/csrf-tokens/current` retornaram 200. O cookie CSRF chegou com
 `Secure` e `SameSite=Lax`, e `/api/songs` sem sessão respondeu 401.
 A rotação da senha e o host exato da branch não foram confirmados pelo
-conector. O Render confirmou o health check `/` do frontend. Falta promover
-e validar o workflow.
+conector. O Render confirmou o health check `/` do frontend.
+
+O commit `fcb4a78` passou no QA e entrou em `develop` pela
+[PR #5](https://github.com/israel-bastos/faz-pra-mim/pull/5). A
+[PR #6](https://github.com/israel-bastos/faz-pra-mim/pull/6) promoveu
+`8c1ffcb` para `main`. Os dois checks e o job de Deploy Hooks passaram na
+[CI em main](https://github.com/israel-bastos/faz-pra-mim/actions/runs/48719509460).
+O Render confirmou o mesmo SHA ativo no backend e no frontend, ambos
+acionados por hook. Os testes públicos foram repetidos com os mesmos
+resultados. A validação completa da jornada e a revisão de cotas ficam
+para S6 e S7.
 
 ### S4 promoção validada (11/12/2026)
 

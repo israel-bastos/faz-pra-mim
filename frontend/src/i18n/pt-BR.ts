@@ -367,6 +367,8 @@ export const ptBR = {
     LIBRARY_DURATION_INSUFFICIENT: 'As durações conhecidas da biblioteca não cobrem o tempo selecionado. Complete os tempos das músicas ou escolha uma duração menor.',
     LIBRARY_SONGS_INSUFFICIENT: 'Não há músicas suficientes para distribuir pelos sets escolhidos. Adicione músicas à biblioteca ou reduza a quantidade de sets. Seu roteiro foi mantido.',
     AI_NOT_CONFIGURED: 'A sugestão está indisponível porque o serviço de IA não está configurado neste ambiente. Seu roteiro foi mantido.',
+    AI_DAILY_LIMIT_REACHED: 'O limite diário de sugestões foi atingido. Você pode continuar montando seu roteiro manualmente.',
+    AI_REQUEST_TOO_LARGE: 'A solicitação excede o tamanho permitido para sugestões. Você pode continuar montando seu roteiro manualmente.',
     AI_SUGGESTION_FAILED: 'A IA retornou uma sugestão inválida para as músicas, momentos ou sets do show. Tente gerar novamente. Seu roteiro foi mantido.',
     AI_CONNECTION_FAILED: 'A sugestão está indisponível por problemas de conexão com o serviço de IA. Tente novamente em instantes. Seu roteiro foi mantido.',
     AI_PROVIDER_UNAVAILABLE: 'O serviço de IA não conseguiu atender à solicitação agora. Tente novamente em instantes. Seu roteiro foi mantido.',
