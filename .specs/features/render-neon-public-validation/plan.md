@@ -128,12 +128,16 @@ O projeto Neon exclusivo já existente é preparado para QA e validação públi
 
 Um frontend e um backend de QA ficam disponíveis em URLs separadas do ambiente público e recebem a versão da branch `feature-*-test` destinada à revisão manual.
 
+Em 11/12/2026, o usuário aprovou validar a S3 com a branch Neon `qa`
+atual. O mecanismo e a política do snapshot D-1 serão definidos em etapa
+separada, conforme ADR-009.
+
 **Acceptance Criteria**
 
 11. WHEN o ambiente QA é criado THEN SHALL ter serviços Render frontend e backend separados dos serviços públicos, ambos construídos dos Dockerfiles versionados, na mesma região Virginia e com `autoDeploy=no`.
 12. WHEN um commit é enviado para a branch `feature-*-test` THEN GitHub Actions SHALL acionar os Deploy Hooks do ambiente QA para aquele commit; SHALL manter os hooks em GitHub Actions Secrets.
 13. WHEN o frontend QA chama `/api/*` THEN SHALL encaminhar cookies, cabeçalhos CSRF, método e corpo ao backend QA, sem encaminhar chamadas para o backend público.
-14. WHEN o ambiente QA executa uma versão de teste THEN SHALL usar a branch Neon fixa `qa`, distinta da branch `production`, compartilhada entre features e atualizada com um snapshot D-1 de production para expor dados reais de produto ao QA.
+14. WHEN o ambiente QA executa uma versão de teste THEN SHALL usar a branch Neon fixa `qa`, distinta da branch `production` e compartilhada entre features. A atualização com snapshot D-1 fica para a etapa separada acordada em 11/12/2026.
 15. WHEN QA revisa a feature THEN SHALL acessar uma URL `onrender.com` de QA distinta da URL pública.
 16. WHILE uma feature está em revisão QA, WHEN outra versão `*-test` é enviada THEN o ambiente QA SHALL processar uma versão por vez; o QA SHALL identificar qual commit está publicado antes de revisar.
 
