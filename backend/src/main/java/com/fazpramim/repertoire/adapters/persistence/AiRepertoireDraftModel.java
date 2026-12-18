@@ -24,10 +24,10 @@ public class AiRepertoireDraftModel implements Serializable {
     private UUID draftId;
     @Column(name = "account_id", nullable = false, unique = true)
     private UUID accountId;
-    @Column(name = "duration_minutes", nullable = false)
-    private Integer durationMinutes = 60;
-    @Column(name = "set_count", nullable = false)
-    private Integer setCount = 2;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "tb_ai_repertoire_draft_sets", joinColumns = @JoinColumn(name = "draft_id", nullable = false))
+    @OrderColumn(name = "position")
+    private List<SetConfigurationModel> sets = defaultSets();
     @Column(name = "show_genre", length = 120)
     private String genre;
     @Column(name = "notes", columnDefinition = "text")
@@ -44,10 +44,13 @@ public class AiRepertoireDraftModel implements Serializable {
     public void setDraftId(UUID draftId) { this.draftId = draftId; }
     public UUID getAccountId() { return accountId; }
     public void setAccountId(UUID accountId) { this.accountId = accountId; }
-    public Integer getDurationMinutes() { return durationMinutes; }
-    public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
-    public Integer getSetCount() { return setCount; }
-    public void setSetCount(Integer setCount) { this.setCount = setCount; }
+    public List<SetConfigurationModel> getSets() { return sets; }
+    public void setSets(List<SetConfigurationModel> sets) { this.sets = sets == null ? new ArrayList<>() : new ArrayList<>(sets); }
+    public Integer getTotalDurationMinutes() { return sets.stream().mapToInt(SetConfigurationModel::getDurationMinutes).sum(); }
+    @com.fasterxml.jackson.annotation.JsonIgnore public Integer getDurationMinutes() { return getTotalDurationMinutes(); }
+    @com.fasterxml.jackson.annotation.JsonIgnore public void setDurationMinutes(Integer value) { resizeSets(sets.size(), value); }
+    @com.fasterxml.jackson.annotation.JsonIgnore public Integer getSetCount() { return sets.size(); }
+    @com.fasterxml.jackson.annotation.JsonIgnore public void setSetCount(Integer value) { resizeSets(value, getTotalDurationMinutes()); }
     public String getGenre() { return genre; }
     public void setGenre(String genre) { this.genre = genre; }
     public String getNotes() { return notes; }
@@ -56,6 +59,17 @@ public class AiRepertoireDraftModel implements Serializable {
     public void setIntention(String intention) { this.intention = intention; }
     public List<SongSelection> getSongs() { return songs; }
     public void setSongs(List<SongSelection> songs) { this.songs = songs == null ? new ArrayList<>() : new ArrayList<>(songs); }
+
+    private static List<SetConfigurationModel> defaultSets() {
+        return new ArrayList<>(List.of(new SetConfigurationModel(1, 60, 15), new SetConfigurationModel(2, 60, 15)));
+    }
+    private void resizeSets(int count, Integer total) {
+        int safeCount = Math.max(1, Math.min(3, count)); int duration = total == null ? 60 : total;
+        int base = Math.max(1, duration / safeCount); int remainder = Math.max(0, duration % safeCount);
+        List<SetConfigurationModel> next = new ArrayList<>();
+        for (int index = 0; index < safeCount; index++) next.add(new SetConfigurationModel(index + 1, base + (index < remainder ? 1 : 0), 15));
+        sets = next;
+    }
 
     @jakarta.persistence.Embeddable
     public static class SongSelection implements Serializable {

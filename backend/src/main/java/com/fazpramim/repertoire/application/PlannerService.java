@@ -5,6 +5,9 @@ import com.fazpramim.repertoire.adapters.persistence.RepertoireDraftRepository;
 import com.fazpramim.repertoire.adapters.persistence.RepertoireSnapshotModel;
 import com.fazpramim.repertoire.adapters.persistence.RepertoireSnapshotRepository;
 import com.fazpramim.repertoire.adapters.persistence.SavedRepertoireModel;
+import com.fazpramim.repertoire.adapters.persistence.SetConfigurationModel;
+import com.fazpramim.repertoire.domain.SetConfiguration;
+import com.fazpramim.repertoire.domain.SetConfigurationPolicy;
 import com.fazpramim.library.application.LibrarySong;
 import com.fazpramim.library.application.LibrarySongQuery;
 import com.fazpramim.repertoire.adapters.web.PlannerRecordDto;
@@ -47,21 +50,23 @@ public class PlannerService {
 
     @Transactional
     public RepertoireDraftModel saveDraft(UUID accountId, PlannerRecordDto input) {
-        validateOptions(input.durationMinutes(), input.setCount());
+        List<SetConfiguration> setConfigurations = input.sets().stream()
+                .map(item -> new SetConfiguration(item.setNumber(), item.durationMinutes(), item.targetSongCount())).toList();
+        SetConfigurationPolicy.validate(setConfigurations);
+        int setCount = setConfigurations.size();
         List<UUID> songIds = input.songs().stream().map(PlannerRecordDto.SongSelectionRecordDto::songId).toList();
         if (songIds.stream().distinct().count() != songIds.size()) throw new IllegalArgumentException("REPEATED_SONG_IN_REPERTOIRE");
         Map<UUID, LibrarySong> accountSongs = findAccountSongs(accountId, songIds);
         for (PlannerRecordDto.SongSelectionRecordDto selection : input.songs()) {
             LibrarySong song = accountSongs.get(selection.songId());
             if (song == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-            if (!isStageValid(song.stage(), selection.setNumber(), input.setCount())) {
+            if (!isStageValid(song.stage(), selection.setNumber(), setCount)) {
                 throw new IllegalArgumentException("INVALID_SONG_STAGE_FOR_SET");
             }
         }
         RepertoireDraftModel draft = drafts.findByAccountId(accountId).orElseGet(RepertoireDraftModel::new);
         draft.setAccountId(accountId);
-        draft.setDurationMinutes(input.durationMinutes());
-        draft.setSetCount(input.setCount());
+        draft.setSets(setConfigurations.stream().map(SetConfigurationModel::from).toList());
         draft.setGenre(input.genre());
         draft.setNotes(input.notes());
         draft.setIntention(input.intention());
@@ -75,14 +80,15 @@ public class PlannerService {
         RepertoireDraftModel draft = drafts.findByAccountId(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
         if (draft.getSongs().isEmpty()) throw new IllegalArgumentException("EMPTY_REPERTOIRE");
-        validateOptions(draft.getDurationMinutes(), draft.getSetCount());
+        List<SetConfiguration> setConfigurations = draft.getSets().stream().map(SetConfigurationModel::toDomain).toList();
+        SetConfigurationPolicy.validate(setConfigurations);
+        int setCount = setConfigurations.size();
         List<UUID> songIds = draft.getSongs().stream().map(RepertoireDraftModel.SongSelection::getSongId).toList();
         Map<UUID, LibrarySong> accountSongs = findAccountSongs(accountId, songIds);
         RepertoireSnapshotModel snapshot = new RepertoireSnapshotModel();
         snapshot.setAccountId(accountId);
         snapshot.setCreatedAt(Instant.now());
-        snapshot.setDurationMinutes(draft.getDurationMinutes());
-        snapshot.setSetCount(draft.getSetCount());
+        snapshot.setSets(draft.getSets());
         snapshot.setGenre(draft.getGenre());
         snapshot.setNotes(draft.getNotes());
         snapshot.setIntention(draft.getIntention());
@@ -90,7 +96,7 @@ public class PlannerService {
         for (RepertoireDraftModel.SongSelection selection : draft.getSongs()) {
             LibrarySong song = accountSongs.get(selection.getSongId());
             if (song == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-            if (!isStageValid(song.stage(), selection.getSetNumber(), draft.getSetCount())) {
+            if (!isStageValid(song.stage(), selection.getSetNumber(), setCount)) {
                 throw new IllegalArgumentException("INVALID_SONG_STAGE_FOR_SET");
             }
             RepertoireSnapshotModel.SongSnapshot entry = new RepertoireSnapshotModel.SongSnapshot();
@@ -117,11 +123,6 @@ public class PlannerService {
         Map<UUID, LibrarySong> result = new HashMap<>();
         songs.findOwned(accountId, songIds).forEach(song -> result.put(song.songId(), song));
         return result;
-    }
-
-    private void validateOptions(Integer durationMinutes, Integer setCount) {
-        if (durationMinutes == null || durationMinutes < 60 || durationMinutes > 180 || durationMinutes % 60 != 0 ||
-                setCount == null || setCount < 1 || setCount > 3) throw new IllegalArgumentException("INVALID_REPERTOIRE_OPTIONS");
     }
 
     private boolean isStageValid(Integer stage, Integer setNumber, Integer setCount) {

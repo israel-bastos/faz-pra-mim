@@ -173,7 +173,7 @@ class AiPlannerServiceTest {
         when(drafts.findByAccountId(accountId)).thenReturn(Optional.of(draft));
         LibrarySongQuery songs = mock(LibrarySongQuery.class);
         when(songs.findAllOwned(accountId)).thenReturn(List.of(
-                new LibrarySong(UUID.randomUUID(), "Title", "Artist", null, null, 7200, 0)));
+                new LibrarySong(UUID.randomUUID(), "Title", "Artist", null, null, 7201, 0)));
         SuggestionProvider provider = mock(SuggestionProvider.class);
         when(provider.isAvailable()).thenReturn(true);
         when(provider.suggest(anyString())).thenThrow(new IllegalStateException("provider down"));
@@ -196,7 +196,7 @@ class AiPlannerServiceTest {
         when(drafts.findByAccountId(accountId)).thenReturn(Optional.of(draft));
         LibrarySongQuery songs = mock(LibrarySongQuery.class);
         when(songs.findAllOwned(accountId)).thenReturn(List.of(
-                new LibrarySong(UUID.randomUUID(), "Title", "Artist", null, null, 3600, 0)));
+                new LibrarySong(UUID.randomUUID(), "Title", "Artist", null, null, 3601, 0)));
         SuggestionProvider provider = mock(SuggestionProvider.class);
         when(provider.isAvailable()).thenReturn(false);
         AiPlannerService service = new AiPlannerService(drafts, mock(RepertoireSnapshotRepository.class), songs, provider, mock(SavedRepertoireService.class));
@@ -220,7 +220,7 @@ class AiPlannerServiceTest {
         when(drafts.findByAccountId(accountId)).thenReturn(Optional.of(draft));
         LibrarySongQuery songs = mock(LibrarySongQuery.class);
         when(songs.findAllOwned(accountId)).thenReturn(List.of(
-                new LibrarySong(UUID.randomUUID(), "Title", "Artist", null, null, 3600, 0)));
+                new LibrarySong(UUID.randomUUID(), "Title", "Artist", null, null, 3601, 0)));
         SuggestionProvider provider = mock(SuggestionProvider.class);
         when(provider.isAvailable()).thenReturn(true);
         when(provider.suggest(anyString())).thenReturn("{invalid json}");
@@ -258,7 +258,7 @@ class AiPlannerServiceTest {
         draft.setDurationMinutes(60);
         draft.setSetCount(1);
         when(drafts.findByAccountId(accountId)).thenReturn(Optional.of(draft));
-        LibrarySong knownSong = new LibrarySong(knownSongId, "Known duration", "Artist", null, null, 3600, 0);
+        LibrarySong knownSong = new LibrarySong(knownSongId, "Known duration", "Artist", null, null, 3601, 0);
         LibrarySong unknownSong = new LibrarySong(unknownSongId, "Unknown duration", "Artist", null, null, null, null);
         LibrarySongQuery songs = mock(LibrarySongQuery.class);
         when(songs.findAllOwned(accountId)).thenReturn(List.of(knownSong, unknownSong));
@@ -273,7 +273,8 @@ class AiPlannerServiceTest {
         var suggestion = service.generate(accountId);
 
         assertEquals(knownSongId, suggestion.getSongs().getFirst().getSongId());
-        verify(provider).suggest(org.mockito.ArgumentMatchers.argThat(prompt -> prompt.contains("\"durationSeconds\":null")));
+        verify(provider).suggest(org.mockito.ArgumentMatchers.argThat(prompt -> prompt.contains("\"durationSeconds\":null")
+                && prompt.contains("\"targetSongCount\":15") && prompt.contains("ultrapasse a duração-alvo")));
     }
 
     private void assertRejectedSuggestion(String response, UUID ownedSongId) {
@@ -286,7 +287,7 @@ class AiPlannerServiceTest {
         when(drafts.findByAccountId(accountId)).thenReturn(Optional.of(draft));
         LibrarySongQuery songs = mock(LibrarySongQuery.class);
         when(songs.findAllOwned(accountId)).thenReturn(List.of(
-                new LibrarySong(ownedSongId, "Title", "Artist", null, null, 3600, 0)));
+                new LibrarySong(ownedSongId, "Title", "Artist", null, null, 3601, 0)));
         SuggestionProvider provider = mock(SuggestionProvider.class);
         when(provider.isAvailable()).thenReturn(true);
         when(provider.suggest(anyString())).thenReturn(response);

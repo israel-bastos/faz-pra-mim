@@ -10,8 +10,14 @@ O planejador manual persiste a classificação das músicas, um rascunho por con
 e snapshots históricos imutáveis em tabelas próprias com Flyway.
 
 O planejador por IA tem rascunho próprio, itens com momento sugerido e snapshots
-no mesmo histórico imutável. A geração síncrona usa Spring AI Google GenAI e só
+no mesmo histórico imutável. A geração síncrona usa a API Responses da OpenAI e só
 aceita IDs de músicas da biblioteca autenticada.
+
+Rascunhos manuais e de IA, repertórios salvos e ocorrências guardam configurações
+relacionais de 1 a 3 sets (duração e meta de músicas). O total estimado é derivado
+pela soma dos sets. A migration V12 substitui as antigas colunas de duração total
+e quantidade de sets; os ambientes precisam ser reinicializados conforme AD-028
+antes de receber esta versão.
 
 O catálogo de gêneros do show é persistido como strings em `tb_genres.name` e
 consultado pelo endpoint público `GET /api/genres`, em ordem alfabética. O enum
@@ -70,15 +76,16 @@ quatro nomes anteriores, preservando seus IDs. A UI consome essa lista.
   Para aplicar a cota de IA, o backend mantém somente contadores diários, um
   global e um por identificador aleatório de navegador. A reserva é atômica
   no PostgreSQL e acontece antes da chamada; falhas do provedor consomem a
-  reserva porque a solicitação pode ter chegado ao Gemini. O cookie assinado, HttpOnly,
+  reserva porque a solicitação pode ter chegado à OpenAI. O cookie assinado, HttpOnly,
   SameSite=Lax e Secure em produção tem validade de dois dias e fica restrito
   ao endpoint de sugestões. O teto global se aplica mesmo sem o cookie.
-  O dia segue o fuso do Pacífico para acompanhar a cota diária do Gemini.
+  O dia segue o fuso do Pacífico, usado pelos contadores já existentes.
   Histórico, rascunhos salvos e métricas ficam
   fora dessa jornada; devem voltar quando a biblioteca autenticada for portada
   integralmente para Next.js. Ver ADR-006 e AD-015.
-- Autenticação inicial local por email/senha, confirmação de email e recuperação
-  por link. O backend emite access JWT em cookie HttpOnly de 15 minutos e
+- Autenticação inicial local por email/senha com frase obrigatória para
+  recuperação. O cadastro inicia sessão sem confirmação ou envio de email; a
+  frase fica armazenada somente como hash. O backend emite access JWT em cookie HttpOnly de 15 minutos e
   refresh token opaco rotativo de 30 dias, persistido como hash. Cookies usam
   SameSite=Lax e Secure em HTTPS; mutações usam CSRF com `XSRF-TOKEN` e
   `X-XSRF-TOKEN`. Ver ADR-003.
@@ -100,12 +107,12 @@ Os módulos confirmados são `account`, `library`, `repertoire` e `common`, dent
 do mesmo processo síncrono. A classificação estratégica dos subdomínios continua
 candidata e está documentada em `docs/mapa-dominios.md`. Planejamento manual e
 por IA pertencem ao código de `repertoire`; o contrato `LibrarySongQuery` permite
-consultar músicas sem importar a persistência de `library`. Gemini é acessado
+consultar músicas sem importar a persistência de `library`. A OpenAI é acessada
 por `SuggestionProvider`, implementado pelo adaptador do provedor.
 
 O código segue parcialmente a separação por camadas, mas não aplica Ports and
 Adapters de forma estrita em todos os módulos. Os contratos entre `library` e
-`repertoire` e a integração Gemini já estão explícitos; outras dependências
+`repertoire` e o adaptador da OpenAI já estão explícitos; outras dependências
 internas de persistência podem ser refinadas conforme necessárias às próximas
 fatias, sem adicionar abstrações por antecipação.
 
@@ -120,7 +127,7 @@ fatias, sem adicionar abstrações por antecipação.
 - A integração MusicBrainz está implementada para consultar metadados de músicas
   da biblioteca. O uso comercial/licenças precisa ser regularizado antes de
   lançamento público com expectativa de receita.
-- Spring AI Google GenAI implementa `SuggestionProvider`; critérios e validação
+- O adaptador da OpenAI implementa `SuggestionProvider`. Os critérios e a validação
   da sugestão pertencem a `repertoire`. Métricas exatas, limites e cálculos
   devem ser executados pelo código/banco; a IA só pode escolher IDs da biblioteca
   autenticada e suas sugestões devem ser revisáveis.
@@ -130,36 +137,22 @@ fatias, sem adicionar abstrações por antecipação.
   ADR-007/008). O par QA e a branch `qa` são fixos e compartilhados entre features;
   só uma versão de QA ocupa o ambiente por vez. Os dois ambientes usam URLs e
   dados separados; as cotas Neon são compartilhadas pelas branches no projeto.
-  PostgreSQL local em Docker permanece para desenvolvimento. A proposta usa
-  cotas gratuitas, URLs `onrender.com`, deploy via GitHub Actions Deploy Hooks
-  com `autoDeploy=no` e nenhum domínio próprio; custo zero e disponibilidade
-  não são garantidos. Render permanece em Virginia; por AD-023, o projeto Neon
+  PostgreSQL local em Docker permanece para desenvolvimento. A hospedagem usa
+  URLs `onrender.com` e deploy via GitHub Actions Deploy Hooks com
+  `autoDeploy=no`. Render permanece em Virginia. Por AD-023, o projeto Neon
   existente permanece em São Paulo (`aws-sa-east-1`), com comunicação entre
   regiões pela rede pública e TLS.
-  As branches Neon `qa` e `production` usam database `production` e estão no
-  schema V8. No estado inicial verificado em S2, ambas continham somente o
-  catálogo de seis gêneros nas tabelas de produto; o Flyway mantém seu histórico
-  técnico. Conforme AD-024, branches de trabalho como `feature-modal` usam
-  PostgreSQL local com dados fictícios, e a branch Neon `qa` deverá receber um
-  snapshot D-1 de production com dados reais do produto para testes no Render
-  QA. O ambiente QA é separado e não escreve em production. Hoje ainda não há
-  dados reais de produção para copiar. A jornada pública permanece anônima e
-  sem persistência de músicas ou repertórios de visitantes.
-  A IA pública exige um projeto Gemini no nível gratuito, sem faturamento,
-  confirmado em `GEMINI_GUEST_FREE_TIER_VERIFIED`, além de valores positivos
-  aprovados para `GEMINI_GUEST_DAILY_LIMIT`, `GEMINI_GUEST_MAX_PROMPT_BYTES` e
-  `GEMINI_GUEST_MAX_OUTPUT_TOKENS`. O limite de entrada inclui o prompt
-  completo em UTF-8. A chamada pública usa uma resposta por solicitação e
-  desativa Google Search e cache de conteúdo. Com a configuração pública
-  ativa, o Spring AI e o SDK do Gemini fazem uma tentativa sem retentativas
-  automáticas.
-  Contas por email ficam fora da validação gratuita enquanto SMTP estiver
-  bloqueado. O
-  [plano em etapas](../.specs/features/render-neon-public-validation/plan.md)
-  detalha as provas e condições. S2 provisionou e verificou as branches Neon;
-  serviços Render e workflows GitHub Actions ainda não foram criados.
-  A alternativa AWS pode ser planejada novamente quando solicitada; não existem
-  serviços AWS aprovados para esta hospedagem.
+  As branches Neon `qa` e `production` usam database `production`, com schema
+  versionado pelo Flyway. O desenvolvimento usa PostgreSQL local com dados
+  fictícios. O snapshot D-1 para QA permanece pendente conforme AD-024. A
+  jornada pública é anônima e usa músicas e repertórios mantidos na sessão.
+  A IA pública usa a OpenAI quando `AI_GUEST_ENABLED` está ativa e há uma
+  chave no backend. As cotas de visitantes e os limites de entrada e saída
+  ficam em `integrations.repertoire.guest` (AD-026). O limite de entrada
+  inclui o prompt completo em UTF-8. O adaptador da API Responses usa
+  JSON Schema para o roteiro, envia `store=false` e faz uma chamada sem
+  ferramentas externas. O limite da chave complementa as cotas da aplicação.
+  A exposição pública de contas por email depende de resolver o envio SMTP.
 - Um GitFlow simplificado foi adotado para contribuição: branches de trabalho
   passam por branches `feature-*-test` baseadas em `develop` e QA no Render,
   depois entram em `develop` via PR com checks. Uma PR de promoção leva
@@ -167,6 +160,21 @@ fatias, sem adicionar abstrações por antecipação.
   `docs/github-flow.md`.
 - Gmail SMTP é o provedor inicial de email. Host e credenciais ficam em
   variáveis de ambiente; Spring Boot é o cliente SMTP, não o servidor.
+
+## Verificações para futuras mudanças de hospedagem e catálogo
+
+- **Retomada após ociosidade.** Quando o ambiente suspender serviços ociosos,
+  medir a primeira abertura da página e a primeira resposta da API pelo
+  proxy. Se a hospedagem adotar serviços sempre ativos, retirar esse cenário
+  dos critérios de publicação desse ambiente.
+- **Recuperação após reinício ou deploy.** Mesmo em serviços sempre ativos,
+  verificar se a página e a API voltam a responder após um reinício ou uma
+  publicação. Registrar o tempo até o primeiro acesso funcional.
+- **Associação após importação.** Se o provedor de metadados ou seu limite de
+  requisições mudar, importar o mesmo TXT de referência antes e depois e
+  comparar o tempo até concluir a fila. Conferir que a edição é liberada
+  após associação ou busca concluída sem correspondência. Simular falha de
+  conexão e validar a retomada pelos botões da página e do item.
 
 ## Regras de implementação
 
