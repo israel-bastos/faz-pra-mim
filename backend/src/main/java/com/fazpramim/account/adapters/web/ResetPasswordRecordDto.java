@@ -1,5 +1,11 @@
 package com.fazpramim.account.adapters.web;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
 
-public record ResetPasswordRecordDto(@NotBlank String token, @NotBlank String newPassword) { }
+public record ResetPasswordRecordDto(
+        @NotBlank @Email @Size(max = 320) String email,
+        @NotBlank String recoveryPhrase,
+        @NotBlank String newPassword
+) { }
