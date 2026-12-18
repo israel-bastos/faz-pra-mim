@@ -25,7 +25,7 @@ class GuestSuggestionServiceTest {
         SuggestionProvider provider = mock(SuggestionProvider.class);
         when(provider.isAvailable()).thenReturn(true);
         var input = new GuestSuggestionRecordDto(60, 1, null, null, null,
-                List.of(new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song", "Artist", 3600)));
+                List.of(new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song", "Artist", 3601)));
 
         var unverified = new GuestSuggestionService(provider, quota, false, 12, 10000, 400);
         assertEquals("AI_NOT_CONFIGURED", assertThrows(ResponseStatusException.class,
@@ -42,11 +42,11 @@ class GuestSuggestionServiceTest {
         verify(provider, never()).suggestGuest(anyString(), anyInt());
     }
     @Test
-    void explainsWhenThereAreTooFewSongsToPopulateEverySetWithoutCallingProvider() {
+    void requiresKnownMusicToExceedTotalSetDurationWithoutEnforcingSongCountTargets() {
         SuggestionProvider provider = mock(SuggestionProvider.class);
         var input = new GuestSuggestionRecordDto(60, 2, null, null, null,
                 List.of(new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song", "Artist", 3600)));
-        assertEquals("LIBRARY_SONGS_INSUFFICIENT", assertThrows(ResponseStatusException.class,
+        assertEquals("LIBRARY_DURATION_INSUFFICIENT", assertThrows(ResponseStatusException.class,
                 () -> service(provider).suggest(input, visitor)).getReason());
         verify(provider, never()).suggestGuest(anyString(), eq(400));
     }
@@ -55,7 +55,7 @@ class GuestSuggestionServiceTest {
         SuggestionProvider provider = mock(SuggestionProvider.class);
         when(provider.isAvailable()).thenReturn(true);
         var input = new GuestSuggestionRecordDto(60, 1, null, null, null,
-                List.of(new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song", "Artist", 3600)));
+                List.of(new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song", "Artist", 3601)));
         var service = service(provider);
         doThrow(new org.springframework.web.client.ResourceAccessException("timeout")).when(provider).suggestGuest(anyString(), eq(400));
         assertEquals("AI_CONNECTION_FAILED", assertThrows(ResponseStatusException.class, () -> service.suggest(input, visitor)).getReason());
@@ -85,7 +85,7 @@ class GuestSuggestionServiceTest {
         SuggestionProvider provider = mock(SuggestionProvider.class);
         when(provider.isAvailable()).thenReturn(true);
         List<GuestSuggestionRecordDto.SongRecordDto> songs = java.util.stream.IntStream.range(0, 4)
-                .mapToObj(index -> new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song " + index, "Artist", 900))
+                .mapToObj(index -> new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song " + index, "Artist", 901))
                 .toList();
         String selections = songs.stream().map(song -> "{\"songId\":\"" + song.songId() + "\",\"stage\":1,\"setNumber\":1}")
                 .collect(java.util.stream.Collectors.joining(","));
@@ -109,7 +109,7 @@ class GuestSuggestionServiceTest {
         when(provider.isAvailable()).thenReturn(true);
         UUID unknown = UUID.randomUUID();
         List<GuestSuggestionRecordDto.SongRecordDto> songs = java.util.stream.IntStream.range(0, 4)
-                .mapToObj(index -> new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song " + index, "Artist", 900))
+                .mapToObj(index -> new GuestSuggestionRecordDto.SongRecordDto(UUID.randomUUID(), "Song " + index, "Artist", 901))
                 .toList();
         String selections = "{\"songId\":\"" + unknown + "\",\"stage\":1,\"setNumber\":1}," + songs.subList(0, 3).stream()
                 .map(song -> "{\"songId\":\"" + song.songId() + "\",\"stage\":1,\"setNumber\":1}")

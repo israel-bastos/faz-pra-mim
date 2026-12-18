@@ -134,9 +134,9 @@ O histórico do Render confirma quando os dois deploys ficam ativos.
   variável com `NEXT_PUBLIC_` e nunca incluir chaves ou credenciais nela.
 - Configure as variáveis privadas da API no serviço backend do Render.
   Inclua a URL JDBC, usuário e senha do PostgreSQL escolhido, o segredo JWT e
-  as origens/URLs públicas necessárias. Na validação pública, mantenha
-  `SPRING_AI_MODEL_CHAT=none` e deixe o SMTP sem credenciais, pois o plano
-  Free bloqueia as portas de SMTP. Não passe segredos como argumentos de
+  as origens/URLs públicas necessárias. Para geração com OpenAI, configure a
+  chave no backend e as cotas da AD-026. Deixe o SMTP sem credenciais no
+  plano Free, que bloqueia as portas de SMTP. Não passe segredos como argumentos de
   build nem os copie para a imagem Docker.
 - Configure a conexão com o PostgreSQL escolhido usando `DB_URL`,
   `DB_USERNAME` e `DB_PASSWORD`. O perfil local lê `.env` e usa PostgreSQL local

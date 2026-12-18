@@ -33,7 +33,7 @@ public class SavedRepertoireService {
         validateTitle(title);
         SavedRepertoireModel current = new SavedRepertoireModel();
         current.setAccountId(accountId); current.setTitle(title.trim()); current.setCreatedAt(draft.getCreatedAt());
-        current.setDurationMinutes(draft.getDurationMinutes()); current.setSetCount(draft.getSetCount()); current.setGenre(draft.getGenre());
+        current.setSets(draft.getSets()); current.setGenre(draft.getGenre());
         current.setNotes(draft.getNotes()); current.setIntention(draft.getIntention()); current.setSongs(draft.getSongs());
         current = saved.save(current);
         draft.setTitle(title.trim()); draft.setSourceRepertoireId(current.getRepertoireId());

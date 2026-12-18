@@ -49,20 +49,22 @@ export type SongPage = {
 export type RepertoireDraft = {
   draftId: string;
   accountId: string;
-  durationMinutes: number;
-  setCount: number;
+  sets: SetConfiguration[];
+  totalDurationMinutes: number;
   genre: string | null;
   notes: string | null;
   intention: string | null;
   songs: { songId: string; setNumber: number }[];
 };
 
+export type SetConfiguration = { setNumber: number; durationMinutes: number; targetSongCount: number };
+
 export type RepertoireSnapshot = {
   snapshotId: string;
   title: string;
   createdAt: string;
-  durationMinutes: number;
-  setCount: number;
+  sets: SetConfiguration[];
+  totalDurationMinutes: number;
   genre: string | null;
   notes: string | null;
   songs: { songId: string; title: string; artist: string; durationSeconds: number | null; stage: number | null; setNumber: number }[];
@@ -123,19 +125,19 @@ const json = (value: unknown): RequestInit => ({ method: 'POST', body: JSON.stri
 
 export const api = {
   currentProfile: () => request<AccountProfile>('/api/account-profiles/current'),
-  register: (input: Omit<AccountProfile, 'accountId'> & { password: string }) =>
+  register: (input: Omit<AccountProfile, 'accountId'> & { password: string; recoveryPhrase: string }) =>
     request<AccountProfile>('/api/account-profiles', json(input)),
   login: (email: string, password: string) => request<void>('/api/account-sessions', json({ email, password })),
   resendConfirmation: (email: string) => request<void>('/api/email-confirmations', json({ email })),
   confirmEmail: (token: string) => request<AccountProfile>('/api/email-confirmations/current', json({ token })),
-  requestPasswordReset: (email: string) => request<void>('/api/password-resets', json({ email })),
-  resetPassword: (token: string, newPassword: string) => request<void>('/api/password-resets/current', json({ token, newPassword })),
+  resetPassword: (email: string, recoveryPhrase: string, newPassword: string) =>
+    request<void>('/api/password-resets', json({ email, recoveryPhrase, newPassword })),
   logout: () => request<void>('/api/sessions/current', { method: 'DELETE' }),
   updateProfile: (input: Omit<AccountProfile, 'accountId'>) => request<AccountProfile>('/api/account-profiles/current', { method: 'PUT', body: JSON.stringify(input) }),
   songs: (page = 0, size = 50) => request<SongPage>(`/api/songs?page=${page}&size=${size}`),
   genres: () => request<Genre[]>('/api/genres', {}, false),
   repertoireDraft: () => request<RepertoireDraft>('/api/repertoires/current'),
-  saveRepertoireDraft: (input: Omit<RepertoireDraft, 'draftId' | 'accountId'>) =>
+  saveRepertoireDraft: (input: Omit<RepertoireDraft, 'draftId' | 'accountId' | 'totalDurationMinutes'>) =>
     request<RepertoireDraft>('/api/repertoires/current', { method: 'PUT', body: JSON.stringify(input) }),
   saveRepertoireSnapshot: (title: string) => request<SavedRepertoire>('/api/repertoires', { method: 'POST', body: JSON.stringify({ title }) }),
   repertoireSnapshots: () => request<RepertoireSnapshot[]>('/api/repertoire-occurrences'),
@@ -144,7 +146,7 @@ export const api = {
     request<SavedRepertoire>(`/api/repertoires/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
   deleteSavedRepertoire: (id: string) => request<void>(`/api/repertoires/${id}`, { method: 'DELETE' }),
   aiRepertoireDraft: () => request<AiRepertoireDraft>('/api/ai-repertoire-drafts/current'),
-  saveAiRepertoireDraft: (input: Omit<AiRepertoireDraft, 'draftId' | 'accountId'>) =>
+  saveAiRepertoireDraft: (input: Omit<AiRepertoireDraft, 'draftId' | 'accountId' | 'totalDurationMinutes'>) =>
     request<AiRepertoireDraft>('/api/ai-repertoire-drafts/current', { method: 'PUT', body: JSON.stringify(input) }),
   generateAiRepertoire: () => request<AiRepertoireDraft>('/api/ai-repertoire-drafts', { method: 'POST' }),
   saveAiRepertoireSnapshot: (title: string) => request<SavedRepertoire>('/api/ai-repertoire-drafts/snapshots', { method: 'POST', body: JSON.stringify({ title }) }),
@@ -158,7 +160,7 @@ export const api = {
   lookupPublicMusicBrainz: (recordingId: string) =>
     request<MusicBrainzMetadata>(`/api/musicbrainz-recordings/${encodeURIComponent(recordingId)}`, {}, false),
   generateGuestSuggestion: (input: {
-    durationMinutes: number; setCount: number; genre: string | null; notes: string | null;
+    sets: SetConfiguration[]; genre: string | null; notes: string | null;
     intention: string | null; songs: { songId: string; title: string; artist: string; durationSeconds: number | null }[];
   }) => request<GuestSuggestion>('/api/repertoire-suggestions', json(input), false),
   importSongs: (file: Blob, fileName: string) => {
