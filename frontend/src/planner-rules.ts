@@ -1,3 +1,32 @@
+export type SetConfiguration = {
+  setNumber: number;
+  durationMinutes: number;
+  targetSongCount: number;
+};
+
+export function createSetConfigurations(count: number, existing: SetConfiguration[] = []): SetConfiguration[] {
+  const boundedCount = Math.min(3, Math.max(1, Math.trunc(count)));
+  return Array.from({ length: boundedCount }, (_, index) => {
+    const current = existing[index];
+    return {
+      setNumber: index + 1,
+      durationMinutes: current?.durationMinutes ?? 60,
+      targetSongCount: current?.targetSongCount ?? 15,
+    };
+  });
+}
+
+export function isSetConfigurationsValid(sets: SetConfiguration[]): boolean {
+  return sets.length >= 1 && sets.length <= 3 && sets.every((set, index) =>
+    set !== null && set.setNumber === index + 1 && Number.isInteger(set.durationMinutes)
+    && set.durationMinutes >= 1 && set.durationMinutes <= 120
+    && Number.isInteger(set.targetSongCount) && set.targetSongCount > 0);
+}
+
+export function totalDurationMinutes(sets: SetConfiguration[]): number {
+  return sets.reduce((total, set) => total + set.durationMinutes, 0);
+}
+
 export function isShowDurationValid(value: string): boolean {
   const duration = value.trim();
   if (!/^\d+$/.test(duration)) return false;

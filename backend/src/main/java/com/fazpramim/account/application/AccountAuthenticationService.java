@@ -8,6 +8,9 @@ import com.fazpramim.account.adapters.persistence.LocalCredentialModel;
 import com.fazpramim.account.adapters.persistence.LocalCredentialRepository;
 import com.fazpramim.account.adapters.persistence.RefreshSessionModel;
 import com.fazpramim.account.adapters.persistence.RefreshSessionRepository;
+import com.fazpramim.account.adapters.persistence.RecoveryPhraseModel;
+import com.fazpramim.account.adapters.persistence.RecoveryPhraseRepository;
+import com.fazpramim.account.adapters.persistence.RecoveryAttemptRepository;
 import com.fazpramim.account.domain.LocalPasswordPolicy;
 import com.fazpramim.account.domain.AccountProfile;
 import com.fazpramim.common.adapters.mail.PtBrMailMessages;
@@ -42,7 +45,6 @@ import java.util.UUID;
 public class AccountAuthenticationService {
 
     private static final String CONFIRMATION = "CONFIRMATION";
-    private static final String PASSWORD_RESET = "PASSWORD_RESET";
     private static final String EMAIL_CHANGE = "EMAIL_CHANGE";
     private static final String ACCESS_COOKIE = "ACCESS-TOKEN";
     private static final String REFRESH_COOKIE = "REFRESH-TOKEN";
@@ -52,6 +54,8 @@ public class AccountAuthenticationService {
     private final LocalCredentialRepository credentials;
     private final EmailTokenRepository emailTokens;
     private final RefreshSessionRepository refreshSessions;
+    private final RecoveryPhraseRepository recoveryPhrases;
+    private final RecoveryAttemptRepository recoveryAttempts;
     private final PasswordEncoder passwordEncoder;
     private final LocalPasswordPolicy passwordPolicy;
     private final JwtEncoder jwtEncoder;
@@ -66,6 +70,8 @@ public class AccountAuthenticationService {
             EmailTokenRepository emailTokens,
             RefreshSessionRepository refreshSessions,
             PasswordEncoder passwordEncoder,
+            RecoveryPhraseRepository recoveryPhrases,
+            RecoveryAttemptRepository recoveryAttempts,
             JwtEncoder jwtEncoder,
             JavaMailSender mailSender,
             LocalPasswordPolicy passwordPolicy,
@@ -77,6 +83,8 @@ public class AccountAuthenticationService {
         this.credentials = credentials;
         this.emailTokens = emailTokens;
         this.refreshSessions = refreshSessions;
+        this.recoveryPhrases = recoveryPhrases;
+        this.recoveryAttempts = recoveryAttempts;
         this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
         this.mailSender = mailSender;
@@ -87,9 +95,11 @@ public class AccountAuthenticationService {
     }
 
     @Transactional
-    public AccountProfileModel register(String email, String password, String artisticName, String locality, String phone) {
+    public AccountProfileModel register(String email, String password, String artisticName, String locality, String phone,
+                                        String recoveryPhrase, HttpServletResponse response) {
         String normalizedEmail = normalizeEmail(email);
         passwordPolicy.validate(password);
+        String normalizedPhrase = validateRecoveryPhrase(recoveryPhrase);
         if (profiles.existsByEmail(normalizedEmail)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS");
         }
@@ -107,7 +117,11 @@ public class AccountAuthenticationService {
         credential.setPasswordHash(passwordEncoder.encode(password));
         credential.setCredentialVersion(0);
         credentials.save(credential);
-        createAndSendEmailToken(profile, CONFIRMATION, normalizedEmail, Duration.ofHours(24), "email-confirmation", false);
+        RecoveryPhraseModel recoveryPhraseModel = new RecoveryPhraseModel();
+        recoveryPhraseModel.setAccountId(profile.getAccountId());
+        recoveryPhraseModel.setPhraseHash(passwordEncoder.encode(normalizedPhrase));
+        recoveryPhrases.save(recoveryPhraseModel);
+        issueSession(profile, response);
         return profile;
     }
 
@@ -147,35 +161,40 @@ public class AccountAuthenticationService {
     public void login(String email, String password, HttpServletResponse response) {
         AccountProfileModel profile = profiles.findByEmail(normalizeEmail(email)).orElseThrow(this::invalidLogin);
         LocalCredentialModel credential = credentials.findByAccountId(profile.getAccountId()).orElseThrow(this::invalidLogin);
-        if (!profile.isEmailConfirmed() || !passwordEncoder.matches(password, credential.getPasswordHash())) {
+        if ((!profile.isEmailConfirmed() && !recoveryPhrases.existsById(profile.getAccountId()))
+                || !passwordEncoder.matches(password, credential.getPasswordHash())) {
             throw invalidLogin();
         }
         issueSession(profile, response);
     }
 
     @Transactional
-    public void requestPasswordReset(String email) {
-        profiles.findByEmail(normalizeEmail(email)).filter(AccountProfileModel::isEmailConfirmed).ifPresent(profile -> {
-            emailTokens.deleteAllByAccountIdAndTokenType(profile.getAccountId(), PASSWORD_RESET);
-            createAndSendEmailToken(profile, PASSWORD_RESET, profile.getEmail(), Duration.ofMinutes(30), "password-reset", true);
-        });
-    }
-
-    @Transactional
-    public void resetPassword(String token, String newPassword) {
+    public void resetPassword(String email, String recoveryPhrase, String newPassword, String origin) {
         passwordPolicy.validate(newPassword);
-        EmailTokenModel emailToken = consumeToken(token, PASSWORD_RESET);
-        LocalCredentialModel credential = credentials.findByAccountId(emailToken.getAccountId()).orElseThrow(this::invalidToken);
+        String normalizedEmail = normalizeEmail(email);
+        String normalizedPhrase = validateRecoveryPhrase(recoveryPhrase);
+        String identifierKey = rateLimitKey("identifier", normalizedEmail);
+        String originKey = rateLimitKey("origin", origin == null || origin.isBlank() ? "unknown" : origin.trim());
+        int identifierAttempts = recoveryAttempts.increment(identifierKey);
+        int originAttempts = recoveryAttempts.increment(originKey);
+        if (identifierAttempts > 3 || originAttempts > 20) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "RECOVERY_ATTEMPTS_LIMIT");
+        }
+
+        AccountProfileModel profile = profiles.findByEmail(normalizedEmail).orElseThrow(this::invalidRecoveryCredentials);
+        RecoveryPhraseModel storedPhrase = recoveryPhrases.findById(profile.getAccountId()).orElseThrow(this::invalidRecoveryCredentials);
+        if (!passwordEncoder.matches(normalizedPhrase, storedPhrase.getPhraseHash())) throw invalidRecoveryCredentials();
+        LocalCredentialModel credential = credentials.findByAccountId(profile.getAccountId()).orElseThrow(this::invalidRecoveryCredentials);
         credential.setPasswordHash(passwordEncoder.encode(newPassword));
         credential.setCredentialVersion(credential.getCredentialVersion() + 1);
         credentials.save(credential);
         refreshSessions.deleteAllByAccountId(credential.getAccountId());
-        emailToken.setConsumed(true);
-        emailTokens.save(emailToken);
+        recoveryAttempts.delete(identifierKey);
     }
 
     @Transactional
     public void requestEmailChange(UUID accountId, String newEmail) {
+        rejectEmailChange();
         AccountProfileModel profile = profiles.findById(accountId).orElseThrow(this::invalidLogin);
         String normalized = normalizeEmail(newEmail);
         if (!normalized.equals(profile.getEmail()) && profiles.existsByEmail(normalized)) {
@@ -200,6 +219,9 @@ public class AccountAuthenticationService {
 
     @Transactional
     public AccountProfileModel updateProfile(UUID accountId, String newEmail, String artisticName, String locality, String phone) {
+        AccountProfileModel current = profiles.findById(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!normalizeEmail(newEmail).equals(current.getEmail())) rejectEmailChange();
         AccountProfileModel profile = profiles.findById(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         AccountProfile domainProfile = AccountProfile.create(accountId, artisticName, profile.getEmail(), locality, phone);
@@ -293,9 +315,6 @@ public class AccountAuthenticationService {
         if (CONFIRMATION.equals(tokenType)) {
             message.setSubject(PtBrMailMessages.confirmationSubject());
             message.setText(PtBrMailMessages.confirmationBody(url));
-        } else if (PASSWORD_RESET.equals(tokenType)) {
-            message.setSubject(PtBrMailMessages.resetSubject());
-            message.setText(PtBrMailMessages.resetBody(url));
         } else {
             message.setSubject(PtBrMailMessages.emailChangeSubject());
             message.setText(PtBrMailMessages.emailChangeBody(url));
@@ -332,12 +351,33 @@ public class AccountAuthenticationService {
         }
     }
 
+    private String rateLimitKey(String type, String value) {
+        return hash(type + ":" + value);
+    }
+
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
+    private String validateRecoveryPhrase(String phrase) {
+        if (phrase == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RECOVERY_PHRASE");
+        String normalized = phrase.trim();
+        if (normalized.length() < 30 || normalized.length() > 300) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "INVALID_RECOVERY_PHRASE");
+        }
+        return normalized;
+    }
+
+    private void rejectEmailChange() {
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "EMAIL_CHANGE_DISABLED");
+    }
+
     private ResponseStatusException invalidLogin() {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS");
+    }
+
+    private ResponseStatusException invalidRecoveryCredentials() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "INVALID_RECOVERY_CREDENTIALS");
     }
 
     private ResponseStatusException invalidToken() {

@@ -54,8 +54,8 @@ class GuestSuggestionSecurityTest {
         Cookie csrfCookie = csrfResponse.getResponse().getCookie("XSRF-TOKEN");
         String csrfToken = new tools.jackson.databind.json.JsonMapper()
                 .readTree(csrfResponse.getResponse().getContentAsString()).path("token").asText();
-        String body = "{\"durationMinutes\":60,\"setCount\":1,\"songs\":["
-                + "{\"songId\":\"" + songId + "\",\"title\":\"Title\",\"artist\":\"Artist\",\"durationSeconds\":3600}]}";
+        String body = "{\"sets\":[{\"setNumber\":1,\"durationMinutes\":60,\"targetSongCount\":15}],\"songs\":["
+                + "{\"songId\":\"" + songId + "\",\"title\":\"Title\",\"artist\":\"Artist\",\"durationSeconds\":3601}]}";
         whenSuggestionReturns(songId);
 
         MvcResult initial = mockMvc.perform(post("/api/repertoire-suggestions").cookie(csrfCookie)
